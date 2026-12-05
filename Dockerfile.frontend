@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+
+# --- Build stage (compiled / "final" mode) ---
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY frontend/package*.json ./
+RUN npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
+COPY frontend/ .
+RUN npm run build
+
+# --- Raw mode (development): serve static files as-is ---
+FROM nginx:alpine AS raw
+COPY frontend/ /usr/share/nginx/html/
+EXPOSE 80
+
+# --- Compiled mode (final): serve built assets ---
+FROM nginx:alpine AS compiled
+COPY --from=builder /app/dist /usr/share/nginx/html/
+EXPOSE 80

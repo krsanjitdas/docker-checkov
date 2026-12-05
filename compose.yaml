@@ -1,0 +1,43 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-scanner}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-scanner}
+      - POSTGRES_DB=${POSTGRES_DB:-scanner}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-scanner} -d ${POSTGRES_DB:-scanner}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-scanner}:${POSTGRES_PASSWORD:-scanner}@postgres:5432/${POSTGRES_DB:-scanner}
+      - REPORT_RETENTION_DAYS=${REPORT_RETENTION_DAYS:-7}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../backend/reports:/app/reports
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.frontend
+      target: raw   # change to "compiled" for final/production builds
+    container_name: frontend
+    ports:
+      - "3000:80"
+    # For development with live reload of raw files, uncomment:
+    # volumes:
+    #   - ../frontend:/usr/share/nginx/html:ro
+volumes:
+  postgres-data:
